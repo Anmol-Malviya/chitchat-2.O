@@ -1,7 +1,14 @@
 import * as SQLite from 'expo-sqlite';
 
-// Open SQLite database
-const db = SQLite.openDatabaseSync('chatapp.db');
+// Lazy-loaded SQLite database instance to prevent early native module loading crash on launch
+let dbInstance: SQLite.SQLiteDatabase | null = null;
+
+const getDb = (): SQLite.SQLiteDatabase => {
+  if (!dbInstance) {
+    dbInstance = SQLite.openDatabaseSync('chatapp.db');
+  }
+  return dbInstance;
+};
 
 export interface LocalMessage {
   id: string;
@@ -23,6 +30,7 @@ export interface LocalUser {
  */
 export const initLocalDatabase = async () => {
   try {
+    const db = getDb();
     // Create Messages Table
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS local_messages (
@@ -65,7 +73,7 @@ export const cacheMessage = async (msg: {
     const senderId = typeof msg.sender === 'string' ? msg.sender : msg.sender._id;
     const isReadVal = msg.isRead ? 1 : 0;
 
-    await db.runAsync(
+    await getDb().runAsync(
       `INSERT OR REPLACE INTO local_messages (id, sender_id, recipient_id, content, created_at, is_read) 
        VALUES (?, ?, ?, ?, ?, ?)`,
       [msg._id, senderId, msg.recipient, msg.content, msg.createdAt, isReadVal]
@@ -89,7 +97,7 @@ export const cacheMessage = async (msg: {
  */
 export const cacheUser = async (user: LocalUser) => {
   try {
-    await db.runAsync(
+    await getDb().runAsync(
       `INSERT OR REPLACE INTO local_users (id, username, display_name) VALUES (?, ?, ?)`,
       [user.id, user.username, user.display_name]
     );
@@ -103,7 +111,7 @@ export const cacheUser = async (user: LocalUser) => {
  */
 export const getLocalMessages = async (otherUserId: string): Promise<LocalMessage[]> => {
   try {
-    const results = await db.getAllAsync<LocalMessage>(
+    const results = await getDb().getAllAsync<LocalMessage>(
       `SELECT * FROM local_messages 
        WHERE (sender_id = ? OR recipient_id = ?) 
        ORDER BY created_at ASC`,
@@ -122,7 +130,7 @@ export const getLocalMessages = async (otherUserId: string): Promise<LocalMessag
 export const getLocalConversations = async (currentUserId: string) => {
   try {
     // Returns distinct chats with the latest message
-    const results = await db.getAllAsync<any>(
+    const results = await getDb().getAllAsync<any>(
       `SELECT 
         m.content as last_message, 
         m.created_at as last_message_time,
