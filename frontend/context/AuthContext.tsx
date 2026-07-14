@@ -26,7 +26,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const BACKEND_URL = 'http://localhost:5000'; // Change to your LAN IP for physical devices
+export const BACKEND_URL = 'https://chitchat-2-o.onrender.com';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
